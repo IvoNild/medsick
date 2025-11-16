@@ -1,21 +1,50 @@
-import React, { useState } from 'react';
-import Sidebar from '../components/Sidebar';
-import SymptomSearch from '../components/SymptomSearch';
-import SelectedSymptoms from '../components/SelectedSymptoms';
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import Sidebar from "../components/Sidebar";
+import SymptomSearch from "../components/SymptomSearch";
+import SelectedSymptoms from "../components/SelectedSymptoms";
+import { api } from "../services";
 
 const SymptomsPage: React.FC = () => {
-  const allSymptoms = ['Febre', 'Dor de cabeça', 'Tosse', 'Fadiga', 'Náusea'];
+  const [allSymptoms, setAllSymptoms] = useState<string[]>([]);
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
+  const [__loading, setLoading] = useState(true);
 
-  const handleToggleSymptom = (name: string) => {
-    setSelectedSymptoms(prev =>
-      prev.includes(name) ? prev.filter(s => s !== name) : [...prev, name]
-    );
-  };
+  useEffect(() => {
+    const fetchSymptoms = async () => {
+      try {
+        setLoading(true);
+        const data = await api.get("/api/sintomas");
+        if (Array.isArray(data)) {
+          const symptoms = data.map(
+            (symptom: any) => symptom.nome || symptom.name || symptom
+          );
+          setAllSymptoms(symptoms);
+        }
+      } catch (error) {
+        console.error("Erro ao buscar sintomas:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchSymptoms();
+  }, []);
 
-  const handleRemoveSymptom = (name: string) => {
-    setSelectedSymptoms(prev => prev.filter(s => s !== name));
-  };
+  // Memoizar symptom set para O(1) lookups
+  const symptomSet = useMemo(() => new Set(allSymptoms), [allSymptoms]);
+
+  const handleToggleSymptom = useCallback(
+    (name: string) => {
+      if (!symptomSet.has(name)) return;
+      setSelectedSymptoms((prev) =>
+        prev.includes(name) ? prev.filter((s) => s !== name) : [...prev, name]
+      );
+    },
+    [symptomSet]
+  );
+
+  const handleRemoveSymptom = useCallback((name: string) => {
+    setSelectedSymptoms((prev) => prev.filter((s) => s !== name));
+  }, []);
 
   return (
     <div className="flex min-h-screen">
